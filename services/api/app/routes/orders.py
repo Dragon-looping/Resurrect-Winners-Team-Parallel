@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.auth import assert_plant_access, get_scoped_warehouse_user
+from app.auth.operator import require_operator
 from app.core.database import get_db
 from app.fulfilment.allocation import allocate_orders, release_order_allocations
 from app.fulfilment.lifecycle import get_order_history, transition_order_status
@@ -158,6 +159,7 @@ def get_customer_order_history(
     "/orders/{order_id}/status",
     response_model=OrderResponse,
     summary="Transition order status",
+    dependencies=[Depends(require_operator)],
     description="Applies a validated lifecycle status transition and records audit history.",
 )
 def transition_customer_order_status(
@@ -178,6 +180,7 @@ def transition_customer_order_status(
     "/orders/allocate",
     response_model=list[OrderResponse],
     summary="Allocate inventory to orders",
+    dependencies=[Depends(require_operator)],
     description="Allocates available stock to eligible orders by earliest agreed delivery date, creation time, and ID.",
 )
 def run_order_allocation(
@@ -195,6 +198,7 @@ def run_order_allocation(
     "/orders/{order_id}/release",
     response_model=OrderResponse,
     summary="Release order allocations",
+    dependencies=[Depends(require_operator)],
     description="Releases active inventory reservations for an order back to available stock.",
 )
 def release_customer_order_allocations(
@@ -218,13 +222,15 @@ def release_customer_order_allocations(
 )
 def get_customer_order_allocations(
     order_id: int,
+    scoped_user: WarehouseUser | None = Depends(get_scoped_warehouse_user),
     db: Session = Depends(get_db),
 ) -> list[OrderAllocationResponse]:
     """List allocations for an order."""
     try:
-        get_order_by_id(db, order_id)
+        order = get_order_by_id(db, order_id)
     except OrderError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.reason) from exc
+    assert_plant_access(scoped_user, order.plant_id)
     allocs = db.execute(
         select(OrderAllocation)
         .where(OrderAllocation.order_id == order_id)

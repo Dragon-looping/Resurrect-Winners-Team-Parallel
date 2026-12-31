@@ -27,6 +27,8 @@ interface PlannerWorkspacePageProps {
   onNavigate: (route: string) => void;
 }
 
+const DEMO_ORDER_ID = 'ORD-2026-MANIPAL-50';
+
 export const PlannerWorkspacePage: React.FC<PlannerWorkspacePageProps> = ({
   orderId = 'ORD-2026-MANIPAL-50',
   onNavigate
@@ -44,6 +46,23 @@ export const PlannerWorkspacePage: React.FC<PlannerWorkspacePageProps> = ({
     setError(null);
     try {
       const adapter = getPlannerAdapter();
+      const isLive = getPlannerConfig().mode === 'live';
+      // Demo order IDs do not exist in the live database, and numeric live IDs do not exist in the demo.
+      if (isLive && orderId === DEMO_ORDER_ID) {
+        const live = await adapter.listOrders();
+        if (live.length > 0) {
+          onNavigate(`/planner/orders/${live[0].orderId}`);
+          return;
+        }
+        setOrders([]);
+        setActiveOrder(null);
+        setError('There are no live orders yet. Create one below to start planning.');
+        return;
+      }
+      if (!isLive && /^\d+$/.test(orderId)) {
+        onNavigate(`/planner/orders/${DEMO_ORDER_ID}`);
+        return;
+      }
       const [list, current] = await Promise.all([
         adapter.listOrders(),
         adapter.getOrder(orderId)
@@ -55,7 +74,7 @@ export const PlannerWorkspacePage: React.FC<PlannerWorkspacePageProps> = ({
     } catch (err: any) {
       setError(err.message || 'Failed to load planner workspace.');
     }
-  }, [orderId]);
+  }, [orderId, onNavigate]);
 
   useEffect(() => {
     loadWorkspace();
@@ -75,11 +94,7 @@ export const PlannerWorkspacePage: React.FC<PlannerWorkspacePageProps> = ({
   const toggleMode = (mode: 'fixture' | 'live') => {
     setPlannerConfig({ mode });
     setConfig(getPlannerConfig());
-    if (mode === 'live' && orderId === 'ORD-2026-MANIPAL-50') {
-      onNavigate('/planner/orders/10');
-    } else {
-      loadWorkspace();
-    }
+    loadWorkspace();
   };
 
   const handleReset = () => {
@@ -198,6 +213,7 @@ export const PlannerWorkspacePage: React.FC<PlannerWorkspacePageProps> = ({
       )}
 
       <OrderQueuePanel
+        key={config.mode}
         orders={orders}
         activeOrderId={orderId}
         onSelectOrder={id => onNavigate(`/planner/orders/${id}`)}

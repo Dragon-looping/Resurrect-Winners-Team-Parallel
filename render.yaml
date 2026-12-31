@@ -1,0 +1,34 @@
+# Render Blueprint for the SETUVYUHA API, free plan. It creates no paid resources.
+# The database is hosted elsewhere: Render's free PostgreSQL is deleted after 30 days.
+services:
+  - type: web
+    name: setuvyuha-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: services/api
+    buildCommand: pip install -r requirements.txt -c constraints.txt
+    # One process: live updates and login throttling are held in memory.
+    startCommand: alembic upgrade head && python -m app.auth.seed && python -m app.demo_data && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*' --timeout-graceful-shutdown 20
+    # Startup already fails if the database is unreachable. Probing it constantly
+    # would keep a serverless database awake and use up its free compute hours.
+    healthCheckPath: /health/live
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.8
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL # Direct (non-pooled) PostgreSQL connection string
+        sync: false
+      - key: CORS_ORIGINS # https://<your-project>.vercel.app
+        sync: false
+      - key: AUTH_SECRET_KEY
+        generateValue: true
+      - key: OPERATOR_ACCESS_KEY
+        generateValue: true
+      - key: SETUVYUHA_SEED_WAREHOUSE_PASSWORD
+        generateValue: true
+      # Adds sample stock and orders to an empty database only. Use "false" for real data.
+      - key: SEED_DEMO_DATA
+        value: "true"

@@ -99,6 +99,12 @@ export const RecoveryApprovalPanel: React.FC<RecoveryApprovalPanelProps> = ({
     }
   }
 
+  const liveNote = isLive && (
+    <p style={{ margin: '0.75rem 0', padding: '0.45rem 0.65rem', background: 'var(--surface-subtle)', border: '1px dashed var(--rule-dark)', color: 'var(--ink-muted)', fontSize: '0.78rem' }}>
+      ℹ In Live mode the recovery options and costs are illustrative. Approving confirms the order; it does not move stock.
+    </p>
+  );
+
   /* ── Receipts: show when actions are already recorded ── */
   if (order.approvedCandidateId) {
     return (
@@ -116,9 +122,10 @@ export const RecoveryApprovalPanel: React.FC<RecoveryApprovalPanelProps> = ({
         </div>
         {order.riskStatus === 'resolved' && (
           <p style={{ marginTop: '0.75rem', color: 'var(--ink-secondary)', fontSize: '0.85rem' }}>
-            Order status resolved. Backlog cleared.
+            {isLive ? 'Order confirmed.' : 'Order status resolved. Backlog cleared.'}
           </p>
         )}
+        {liveNote}
       </section>
     );
   }
@@ -170,6 +177,8 @@ export const RecoveryApprovalPanel: React.FC<RecoveryApprovalPanelProps> = ({
           <span>{actionError}</span>
         </div>
       )}
+
+      {liveNote}
 
       {/* Selected candidate info */}
       {selectedCandidate && (

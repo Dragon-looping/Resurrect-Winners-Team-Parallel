@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { getOrderAdapter, getAdapterConfig, setAdapterConfig, resetFixtureData } from '../adapters/orderAdapter.ts';
+import { defaultArrivalDate } from '../../shared/dates.ts';
 import { DeliveryRequest } from '../types/order.ts';
 import { AlertIcon, ArrowRightIcon, CheckIcon, RotateCcwIcon } from '../../shared/icons.tsx';
 import { PRODUCT_CATALOG, findCatalogItem } from '../fixtures/catalog.ts';
@@ -26,7 +27,7 @@ function makeDefaultForm(sku: string): DeliveryRequest {
     itemName: item.name,
     quantity: item.defaultQuantity,
     destination: item.defaultDestination,
-    requestedArrivalDate: '2026-11-27',
+    requestedArrivalDate: defaultArrivalDate(getAdapterConfig().mode),
     mustArriveTogether: false,
     notes: ''
   };
@@ -105,6 +106,7 @@ export const IntakePage: React.FC<IntakePageProps> = ({ onNavigate }) => {
   const toggleAdapterMode = (mode: 'fixture' | 'live') => {
     setAdapterConfig({ mode });
     setConfig(getAdapterConfig());
+    setFormData(prev => ({ ...prev, requestedArrivalDate: defaultArrivalDate(mode) }));
   };
 
   const handleReset = () => {

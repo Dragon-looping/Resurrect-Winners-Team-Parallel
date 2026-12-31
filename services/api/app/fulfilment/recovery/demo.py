@@ -1,5 +1,7 @@
 """Deterministic demo fixtures for inter-godown recovery routes across Mangaluru, Udupi, and Manipal."""
 
+from datetime import datetime
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -7,9 +9,11 @@ from app.fulfilment.demo import seed_order_lifecycle_demo
 from app.models import RecoveryRoute
 
 
-def seed_godown_recovery_demo(db: Session) -> dict[str, object]:
+def seed_godown_recovery_demo(
+    db: Session, *, base_dt: datetime | None = None
+) -> dict[str, object]:
     """Idempotently seed canonical demo routes across Mangaluru, Udupi, and Manipal."""
-    seeded = seed_order_lifecycle_demo(db)
+    seeded = seed_order_lifecycle_demo(db, base_dt=base_dt)
     plants = seeded["catalog"]["plants"]  # type: ignore[index]
 
     route_specs = [

@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.fulfilment.production import get_projected_production_supply
-from app.inventory.engine import calculate_stock_snapshot, normalize_utc
+from app.inventory.engine import calculate_stock_snapshot, normalize_utc, supply_cutoff
 from app.models import InventoryEvent, Plant
 
 
@@ -55,7 +55,7 @@ def discover_godown_stock(
             plant.id,
             sku_id,
             events,
-            as_of=target_dt,
+            as_of=supply_cutoff(target_dt, now_utc),
             reference_now=now_utc,
             validate_rules=False,
         )

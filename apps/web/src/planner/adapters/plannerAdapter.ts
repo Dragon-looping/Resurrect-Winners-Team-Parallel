@@ -1,3 +1,4 @@
+import { apiFetch, getDefaultApiBaseUrl, normalizeBaseUrl, openEventStream } from '../../shared/apiClient.ts';
 import type {
   CutoffPreviewResult,
   PlannerConfig,
@@ -402,10 +403,6 @@ export class FixturePlannerAdapter implements IPlannerAdapter {
   }
 }
 
-export function normalizeBaseUrl(url: string): string {
-  return url.replace(/\/api\/?$/, '').replace(/\/+$/, '');
-}
-
 const SKU_MAPPING: Record<number, { sku: string; name: string; unitLabel: string }> = {
   1: { sku: 'FAN-IND-400-BLDC', name: 'Electric Fans 400mm', unitLabel: 'Units' },
   2: { sku: 'FAN-IND-600-EXH', name: 'Industrial Exhaust Fan 600mm', unitLabel: 'Units' },
@@ -513,6 +510,8 @@ export function transformBackendOrderToPlannerOrder(
       notes: activeOffer?.customer_reply_note || `Order ${apiOrder.order_number} (${orderId}) via live API.`
     },
     selectedCandidateId: candidateId,
+    // A confirmed order without an accepted customer offer was confirmed by the planner.
+    approvedCandidateId: isConfirmed && !hasAcceptedOffer ? candidateId : undefined,
     candidates: [
       {
         candidateId,
@@ -615,7 +614,7 @@ export class LiveApiPlannerAdapter implements IPlannerAdapter {
   }
 
   private async requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-    const res = await fetch(`${this.baseUrl}${path}`, {
+    const res = await apiFetch(`${this.baseUrl}${path}`, {
       headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
       ...init
     });
@@ -796,9 +795,7 @@ export class LiveApiPlannerAdapter implements IPlannerAdapter {
     if (!Number.isNaN(numericId)) {
       await this.requestJson<any>(`/orders/${numericId}/status`, {
         method: 'POST',
-        body: JSON.stringify({ status: 'CONFIRMED' })
-      }).catch(err => {
-        console.warn('Live order status transition note:', err.message);
+        body: JSON.stringify({ to_status: 'CONFIRMED', reason: `Planner approved recovery ${candidateId}` })
       });
     }
 
@@ -835,33 +832,26 @@ export class LiveApiPlannerAdapter implements IPlannerAdapter {
     onUpdate: (telemetry: TelemetrySnapshot) => void,
     onError: (message: string) => void
   ): () => void {
-    if (typeof EventSource === 'undefined') {
-      onError('EventSource unavailable in current environment.');
-      return () => {};
-    }
-    const es = new EventSource(`${this.baseUrl}/stream`);
-    es.onmessage = ev => {
-      try {
-        const parsed = JSON.parse(ev.data);
-        if (parsed.telemetry) {
-          onUpdate(parsed.telemetry);
+    return openEventStream(
+      `${this.baseUrl}/stream`,
+      data => {
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed.telemetry) {
+            onUpdate(parsed.telemetry);
+          }
+        } catch {
+          // ignore malformed SSE
         }
-      } catch {
-        // ignore malformed SSE
-      }
-    };
-    es.onerror = () => {
-      onError(`Live telemetry stream disconnected (${this.baseUrl}/stream).`);
-    };
-    return () => es.close();
+      },
+      () => onError(`Live telemetry stream disconnected (${this.baseUrl}/stream).`)
+    );
   }
 }
 
 let plannerConfig: PlannerConfig = {
   mode: (typeof window !== 'undefined' && localStorage.getItem('setuvyuha_planner_mode') === 'live') ? 'live' : 'fixture',
-  apiBaseUrl: (typeof window !== 'undefined' && localStorage.getItem('setuvyuha_api_base_url'))
-    ? normalizeBaseUrl(localStorage.getItem('setuvyuha_api_base_url')!)
-    : 'http://localhost:8000'
+  apiBaseUrl: getDefaultApiBaseUrl()
 };
 
 const fixturePlannerAdapter = new FixturePlannerAdapter();

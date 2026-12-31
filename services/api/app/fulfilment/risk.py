@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.fulfilment.allocation import order_priority_key
 from app.fulfilment.production import get_projected_production_supply
-from app.inventory.engine import calculate_stock_snapshot, normalize_utc
+from app.inventory.engine import calculate_stock_snapshot, normalize_utc, supply_cutoff
 from app.inventory.feeds import list_feed_statuses
 from app.models import CustomerOrder, InventoryEvent, OrderStatus
 
@@ -71,7 +71,7 @@ def assess_backlog_and_risk(
             order.plant_id,
             order.sku_id,
             events,
-            as_of=normalize_utc(order.agreed_delivery_date),
+            as_of=supply_cutoff(order.agreed_delivery_date, now_utc),
             reference_now=now_utc,
             validate_rules=False,
         )

@@ -9,7 +9,7 @@ from app.fulfilment.allocation import allocate_orders
 from app.fulfilment.lifecycle import transition_order_status
 from app.fulfilment.orders import OrderError, get_order_by_id
 from app.fulfilment.production import get_projected_production_supply
-from app.inventory.engine import calculate_stock_snapshot, normalize_utc
+from app.inventory.engine import calculate_stock_snapshot, normalize_utc, supply_cutoff
 from app.models import (
     InventoryBalance,
     InventoryEvent,
@@ -53,7 +53,7 @@ def generate_order_plan(
         order.plant_id,
         order.sku_id,
         events,
-        as_of=target_date,
+        as_of=supply_cutoff(target_date, now_utc),
         reference_now=now_utc,
         validate_rules=False,
     )

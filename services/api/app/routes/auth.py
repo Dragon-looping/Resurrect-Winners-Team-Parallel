@@ -10,6 +10,7 @@ from app.auth import (
     record_warehouse_audit,
     verify_password,
 )
+from app.auth.rate_limit import login_throttle
 from app.core.database import get_db
 from app.models import WarehouseUser
 from app.schemas.warehouse_auth import LoginRequest, LoginResponse, WarehouseUserProfile
@@ -48,6 +49,14 @@ def login_warehouse_user(
             detail="login_id is required.",
         )
 
+    retry_after = login_throttle.retry_after(raw_identifier)
+    if retry_after:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     user = (
         db.execute(
             select(WarehouseUser)
@@ -58,14 +67,15 @@ def login_warehouse_user(
     )
 
     if user is None or not verify_password(payload.password, user.password_hash):
+        login_throttle.record_failure(raw_identifier)
         record_warehouse_audit(
             db,
             actor_user_id=user.id if user else None,
-            actor_login_id=raw_identifier,
+            actor_login_id=raw_identifier[:80],
             plant_id=user.plant_id if user else None,
             action="LOGIN_FAILED",
             target_type="warehouse_user",
-            target_id=raw_identifier,
+            target_id=raw_identifier[:64],
         )
         db.commit()
         raise HTTPException(

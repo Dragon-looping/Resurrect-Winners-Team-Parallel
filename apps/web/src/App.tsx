@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { Layout } from './shared/Layout.tsx';
 import { IntakePage } from './customer/pages/IntakePage.tsx';
 import { OrderPortalPage } from './customer/pages/OrderPortalPage.tsx';
@@ -27,11 +27,11 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  const navigate = (path: string) => {
+  const navigate = useCallback((path: string) => {
     window.history.pushState({}, '', path);
     window.location.hash = path;
     setCurrentPath(path);
-  };
+  }, []);
 
   // Determine active view
   let content = null;

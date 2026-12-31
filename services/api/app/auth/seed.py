@@ -7,8 +7,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.security import hash_password
+from app.core.config import get_settings
 from app.inventory.demo import seed_demo_catalog
 from app.models import Plant, WarehouseUser, WarehouseUserRole
+
+# Public in the repository: for local development only, never accepted for production seeding.
+LOCAL_DEMO_PASSWORD = "Setuvyuha@2026"
 
 CANONICAL_WAREHOUSE_ACCOUNTS: tuple[dict[str, str], ...] = (
     {
@@ -35,12 +39,14 @@ def seed_warehouse_accounts(
     default_password: str | None = None,
 ) -> dict[str, Any]:
     """Ensure the 3 canonical plants, SKUs, and independent warehouse users exist."""
+    password_to_use = default_password or os.getenv("SETUVYUHA_SEED_WAREHOUSE_PASSWORD")
+    if not password_to_use:
+        if get_settings().is_production:
+            raise RuntimeError(
+                "Set SETUVYUHA_SEED_WAREHOUSE_PASSWORD before seeding warehouse accounts in production."
+            )
+        password_to_use = LOCAL_DEMO_PASSWORD
     catalog = seed_demo_catalog(db)
-    password_to_use = (
-        default_password
-        or os.getenv("SETUVYUHA_SEED_WAREHOUSE_PASSWORD")
-        or "Setuvyuha@2026"
-    )
 
     created_users: list[str] = []
     existing_users: list[str] = []

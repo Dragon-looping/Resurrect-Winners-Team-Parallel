@@ -56,7 +56,7 @@ python -m venv .venv
 
 ```powershell
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements-dev.txt -c constraints.txt
 ```
 
 4. Configure environment variables:
@@ -83,7 +83,7 @@ alembic upgrade head
 ## Running the API Server
 
 ```powershell
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --env-file .env
 ```
 
 - **Health:** `http://127.0.0.1:8000/health`

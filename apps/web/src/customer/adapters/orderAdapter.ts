@@ -1,3 +1,4 @@
+import { apiFetch, getDefaultApiBaseUrl } from '../../shared/apiClient.ts';
 import type { 
   CustomerOrder, 
   DeliveryRequest, 
@@ -736,7 +737,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
     const dateOnly = (request.requestedArrivalDate || '').split('T')[0] || '2026-11-27';
     const requested_delivery_date = `${dateOnly}T15:30:00+05:30`;
 
-    const res = await fetch(`${rootUrl}/orders`, {
+    const res = await apiFetch(`${rootUrl}/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -785,7 +786,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
 
     try {
       // 1. Create split offer on backend
-      await fetch(`${rootUrl}/orders/${createdOrder.id}/offers`, {
+      await apiFetch(`${rootUrl}/orders/${createdOrder.id}/offers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -799,7 +800,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
       });
 
       // 2. Create later consolidated offer on backend
-      await fetch(`${rootUrl}/orders/${createdOrder.id}/offers`, {
+      await apiFetch(`${rootUrl}/orders/${createdOrder.id}/offers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -836,7 +837,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
     let apiOrder: any = null;
 
     if (!isNaN(numericId) && numericId > 0) {
-      const res = await fetch(`${rootUrl}/orders/${numericId}`);
+      const res = await apiFetch(`${rootUrl}/orders/${numericId}`);
       if (res.ok) {
         apiOrder = await res.json();
       }
@@ -844,7 +845,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
 
     if (!apiOrder) {
       // Search /orders by order_number
-      const listRes = await fetch(`${rootUrl}/orders?limit=100`);
+      const listRes = await apiFetch(`${rootUrl}/orders?limit=100`);
       if (listRes.ok) {
         const listData = await listRes.json();
         const found = (listData.items || []).find((item: any) =>
@@ -863,7 +864,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
     // Fetch existing offers for this order
     let offers: any[] = [];
     try {
-      const offRes = await fetch(`${rootUrl}/orders/${apiOrder.id}/offers`);
+      const offRes = await apiFetch(`${rootUrl}/orders/${apiOrder.id}/offers`);
       if (offRes.ok) {
         offers = await offRes.json();
       }
@@ -876,7 +877,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
 
   async submitClarification(orderId: string, questionId: string, selectedOptionId: string): Promise<CustomerOrder> {
     const rootUrl = this.getRootUrl();
-    const res = await fetch(`${rootUrl}/clarify`, {
+    const res = await apiFetch(`${rootUrl}/clarify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ orderId, questionId, selectedOptionId })
@@ -896,7 +897,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
     // Fetch existing offers for the order to check pending state
     let offers: any[] = [];
     try {
-      const offRes = await fetch(`${rootUrl}/orders/${validOrderId}/offers`);
+      const offRes = await apiFetch(`${rootUrl}/orders/${validOrderId}/offers`);
       if (offRes.ok) {
         offers = await offRes.json();
       }
@@ -907,7 +908,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
     if (reply.decision === 'insist_original') {
       const pendingOffers = offers.filter((o: any) => o.status === 'PENDING');
       for (const p of pendingOffers) {
-        await fetch(`${rootUrl}/offers/${p.id}/reply`, {
+        await apiFetch(`${rootUrl}/offers/${p.id}/reply`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -921,7 +922,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
 
     if (reply.decision === 'accept_split') {
       // Sourced from backend's actual split offer
-      let splitOffer = offers.slice().reverse().find((o: any) => o.offer_details?.offer_type === 'split');
+      const splitOffer = offers.slice().reverse().find((o: any) => o.offer_details?.offer_type === 'split');
       if (!splitOffer) {
         throw new Error("No feasible split delivery offer is registered on the authoritative dispatch engine.");
       }
@@ -930,7 +931,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
       if (splitOffer.status !== 'PENDING') {
         // Re-create offer from backend's split parameters if previously invalidated by rejection
         const details = splitOffer.offer_details || {};
-        const createRes = await fetch(`${rootUrl}/orders/${validOrderId}/offers`, {
+        const createRes = await apiFetch(`${rootUrl}/orders/${validOrderId}/offers`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -945,7 +946,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
         }
       }
 
-      const replyRes = await fetch(`${rootUrl}/offers/${targetOfferId}/reply`, {
+      const replyRes = await apiFetch(`${rootUrl}/offers/${targetOfferId}/reply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -963,7 +964,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
 
     if (reply.decision === 'accept_later') {
       // Sourced from backend's actual later offer
-      let laterOffer = offers.slice().reverse().find((o: any) => o.offer_details?.offer_type === 'later');
+      const laterOffer = offers.slice().reverse().find((o: any) => o.offer_details?.offer_type === 'later');
       if (!laterOffer) {
         throw new Error("No feasible later delivery offer is registered on the authoritative dispatch engine.");
       }
@@ -972,7 +973,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
       if (laterOffer.status !== 'PENDING') {
         // Re-create offer from backend's later parameters if previously invalidated by rejection
         const details = laterOffer.offer_details || {};
-        const createRes = await fetch(`${rootUrl}/orders/${validOrderId}/offers`, {
+        const createRes = await apiFetch(`${rootUrl}/orders/${validOrderId}/offers`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -987,7 +988,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
         }
       }
 
-      const replyRes = await fetch(`${rootUrl}/offers/${targetOfferId}/reply`, {
+      const replyRes = await apiFetch(`${rootUrl}/offers/${targetOfferId}/reply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1015,7 +1016,7 @@ export class LiveApiOrderAdapter implements IOrderAdapter {
 // Singleton adapter manager
 let currentConfig: AdapterConfig = {
   mode: (typeof window !== 'undefined' && localStorage.getItem('setuvyuha_api_mode') === 'live') ? 'live' : 'fixture',
-  apiBaseUrl: (typeof window !== 'undefined' && localStorage.getItem('setuvyuha_api_base_url')) || 'http://localhost:8000'
+  apiBaseUrl: getDefaultApiBaseUrl()
 };
 
 const fixtureAdapter = new FixtureOrderAdapter();

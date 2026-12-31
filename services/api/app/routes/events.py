@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth import assert_plant_access, get_scoped_warehouse_user
+from app.auth.operator import require_operator
 from app.core.database import get_db
 from app.core.events_bus import event_stream_broker
 from app.inventory.feeds import record_feed_event_failure, record_feed_event_success
@@ -196,6 +197,7 @@ async def create_inventory_event(
     "/events/quarantined",
     response_model=PaginatedQuarantinedEventsResponse,
     summary="List quarantined events",
+    dependencies=[Depends(require_operator)],
     description="Returns invalid or malformed events captured in quarantine.",
 )
 def get_quarantined_events(
@@ -286,6 +288,7 @@ def list_events(
 )
 def get_event_by_id(
     event_id: int,
+    scoped_user: WarehouseUser | None = Depends(get_scoped_warehouse_user),
     db: Session = Depends(get_db),
 ) -> InventoryEventResponse:
     """Fetch a single inventory event by ID."""
@@ -295,4 +298,5 @@ def get_event_by_id(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Inventory event with id={event_id} not found.",
         )
+    assert_plant_access(scoped_user, event.plant_id)
     return InventoryEventResponse.model_validate(event)

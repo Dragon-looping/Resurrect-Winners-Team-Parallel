@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { PlannerIntakeRequest, PlannerOrder } from '../types/planner.ts';
 import { PRODUCT_CATALOG, findCatalogItem } from '../../customer/fixtures/catalog.ts';
+import { getPlannerConfig } from '../adapters/plannerAdapter.ts';
+import { defaultArrivalDate } from '../../shared/dates.ts';
 import { ArrowRightIcon, AlertIcon } from '../../shared/icons.tsx';
 
 interface OrderQueuePanelProps {
@@ -32,7 +34,7 @@ export const OrderQueuePanel: React.FC<OrderQueuePanelProps> = ({
   const [sku, setSku] = useState(PRODUCT_CATALOG[0].sku);
   const [quantity, setQuantity] = useState(PRODUCT_CATALOG[0].defaultQuantity);
   const [destination, setDestination] = useState(PRODUCT_CATALOG[0].defaultDestination);
-  const [requestedArrival, setRequestedArrival] = useState('2026-11-27');
+  const [requestedArrival, setRequestedArrival] = useState(() => defaultArrivalDate(getPlannerConfig().mode));
   const [formError, setFormError] = useState<string | null>(null);
 
   const handleSkuChange = (nextSku: string) => {

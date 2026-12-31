@@ -1,3 +1,4 @@
+import { apiFetch } from '../shared/apiClient.ts';
 import { getAdapterConfig } from '../customer/adapters/orderAdapter.ts';
 
 export interface HistoricalCaseRecord {
@@ -417,7 +418,7 @@ export async function searchCasesWithSteering(params: {
   const cfg = getAdapterConfig();
   const topK = params.topK ?? 6;
   if (cfg.mode === 'live') {
-    const res = await fetch(`${cfg.apiBaseUrl}/cases/search`, {
+    const res = await apiFetch(`${cfg.apiBaseUrl}/cases/search`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -440,7 +441,7 @@ export async function searchCasesWithSteering(params: {
 export async function analyzeClarification(requestText: string): Promise<ClarificationResponse> {
   const cfg = getAdapterConfig();
   if (cfg.mode === 'live') {
-    const res = await fetch(`${cfg.apiBaseUrl}/clarify`, {
+    const res = await apiFetch(`${cfg.apiBaseUrl}/clarify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ request_text: requestText })

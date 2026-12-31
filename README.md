@@ -1,101 +1,130 @@
-# SETUVYUHA — Intelligent Logistics & Dispatch Engine
+# SETUVYUHA
 
-> Hackathon Project · Team Parallel · Branch 1: Customer Portal (`feat/customer-portal`)
+Inventory, fulfilment and procurement intelligence for a regional warehouse network (Mangaluru, Udupi, Manipal). It detects stock disruptions, proposes split or later deliveries, finds recovery stock in other godowns, and takes shortages through human-approved purchasing.
 
-SETUVYUHA is an intelligent dispatch and fulfilment engine built for complex supply chain logistics, dynamically re-routing and resolving inventory disruptions between regional hubs (Udupi Central, Mangalore Depot, Bengaluru).
+| Workspace | Route | What it does |
+| :--- | :--- | :--- |
+| Request intake | `/customer/request` | Create a delivery request |
+| Order portal | `/customer/orders/:id` | Accept, defer or contest delivery offers |
+| Planner | `/planner` | Order queue, route map, cutoff previews, recovery approval |
+| Evaluation | `/evaluation` | Guided comparison study and judge walkthrough |
+| Case steering | `/cases/steering` | Similar historical cases with adjustable steering |
+| Procurement | `/procurement` | Dashboard, shortages, proposals, approvals, POs, supplier email, AI briefings |
 
-This repository contains **Branch 1 (`feat/customer-portal`)**, owned by **Person 3 (Frontend Engineer & Product Designer)**.
+Intake, order portal, planner and case steering start in **fixture mode**: built-in demo data, no backend. Switch to **LIVE API** in the page to use the server. Procurement always uses the server. Demo scenarios are listed in [docs/CUSTOMER_PORTAL_DESIGN.md](docs/CUSTOMER_PORTAL_DESIGN.md).
 
----
+## Architecture
 
-## Benchmark Scenario: The Manipal Fan Order
-* A commercial retail shop in **Manipal** requests **50 high-velocity industrial fans by Friday, Nov 27, 2026**.
-* The **Udupi regional warehouse** initially records 50 units, but a physical count reconciliation adjusts available immediately staged stock to **40 units**.
-* The customer is presented with three distinct, consequential choices:
-  1. **Accept Split Delivery**: 40 fans delivered on Friday, Nov 27, and 10 fans delivered on Sunday, Nov 29 via regional buffer.
-  2. **Consider Later Single Delivery**: All 50 fans delivered together on Tuesday, Dec 01.
-  3. **Insist on Original Terms**: All 50 fans delivered together by the original Friday deadline (triggers an emergency inter-hub scan; missing stock is never falsely claimed as found).
-
----
-
-## Art Direction & Visual Identity
-
-The customer portal is designed as a **contemporary logistics dispatch document**:
-* **Canvas**: Warm off-white (`#FAF8F5`) representing high-grade paper manifest stock.
-* **Ink**: Near-black charcoal ink (`#18181B`) for text and strict tabular alignment.
-* **Rules**: Crisp hairline border rules (`1px solid #E7E5E4`) separating decisions and audit ledgers.
-* **Accent**: Single deep oxide-red (`#991B1B`) reserved for primary consequential actions and critical alerts.
-* **Typography**: Expressive compact headline face (*Barlow Condensed*) paired with an ultra-legible body face (*Inter*). All quantities, reference IDs, and dates use tabular numerals (`font-variant-numeric: tabular-nums`).
-* **Grayscale & Accessibility**: Zero purple/violet gradients, glowing buttons, or decorative AI jargon. All status indicators pair explicit text with icons so meaning survives in monochrome.
-
-### Observed Pattern → SETUVYUHA Decision Notes
-1. **Aesop & Editorial Storefronts (Visual restraint & spatial rhythm)**: Observed how high-end editorial layouts use warm off-white canvases, dark charcoal ink, and hairline rules rather than heavy card containers. *SETUVYUHA decision:* We designed the customer portal as a physical dispatch note (`#FAF8F5` warm background, `#18181B` ink, `1px` crisp border rules) with zero gradient cards, glassmorphism, or purple badges.
-2. **FedEx Tracking (Shipment hierarchy & tabular split dates)**: Observed how parcel tracking surfaces master reference numbers and splits multi-package journeys into distinct, tabular date/quantity rows. *SETUVYUHA decision:* At the split offer and confirmation screens, we use a ruled shipment list where quantities and arrival dates align strictly with tabular numerals (`font-variant-numeric: tabular-nums`), ensuring a customer can scan "40 fans — Fri, Nov 27" and "10 fans — Sun, Nov 29" within five seconds on mobile.
-3. **GOV.UK Design System (Consequential summary lists & explicit actions)**: Observed how public services use summary lists to separate what was requested from what is confirmed, with descriptive decision buttons rather than generic "Submit" or "Yes/No". *SETUVYUHA decision:* We explicitly differentiate "Requested", "Offered", and "Confirmed" states side-by-side, providing descriptive consequential actions ("Accept split delivery", "Keep all 50 together by Friday") and resilient field-level validation errors.
-
----
-
-## 5-Second Mobile Glance Test Verification
-When viewing the signature split offer at 390px (and 320px):
-* **Where does the eye land first?** The high-contrast ruled split offer box with bold tabular numerals: `40 FANS` and `10 FANS`.
-* **Can both quantities and exact arrival dates be identified without opening anything?** Yes: `40 FANS — Fri, Nov 27, 2026` and `10 FANS — Sun, Nov 29, 2026` are fully visible above the fold.
-* **Is it obvious these are proposed dates?** Yes: A prominent amber banner (`PROPOSED ALLOCATION · NOT YET AGREED`) and explicit `[PROPOSED DATE]` badges are displayed.
-* **Can declining be distinguished from insisting on original terms?** Yes: Separate buttons with explicit copy: *"Consider later single delivery (All 50 on Tue)"* vs *"Keep all 50 together by Friday (Insist)"*.
-* **After accepting and refreshing, is the change clear?** Yes: Transitions to a forest-green border (`AUTHORITATIVE SCHEDULE CONFIRMED`), generates tracking IDs (`STV-UD-4081`, `STV-UD-4082`), sets the Fulfilment Ledger balance to 0 outstanding, and persists across browser refreshes.
-
----
-
-## Quick Start & Verification Commands
-
-```bash
-# 1. Install dependencies
-npm install
-
-# 2. Run local development server
-npm run dev
-# -> Opens on http://localhost:5173/
-
-# 3. Run automated tests (Unit, Scenarios, Version checks, State transitions)
-npm test
-
-# 4. Run TypeScript typecheck
-npm run typecheck
-
-# 5. Build production bundle
-npm run build
+```text
+apps/web      React + Vite web app        -> Vercel  ─┐
+apps/mobile   Expo warehouse app                     ─┼─ HTTPS/JSON -> services/api -> PostgreSQL
+services/api  FastAPI + SQLAlchemy        -> Render  ─┘                    └─ optional: Groq/Gemini, SMTP
 ```
 
----
+- Stock is an append-only event ledger; balances are projections rebuilt from it.
+- Alembic owns the schema. The app never creates or drops tables at startup.
+- Live updates (`/stream`) and login throttling are held in memory, so **run one API process**.
+- AI proposals and briefings fall back to deterministic rules when no provider is configured. AI can never approve a purchase.
 
-## Application Routes & Seeded Scenarios
+**Stack:** React 18, TypeScript, Vite 5, Leaflet · Python 3.11+, FastAPI, SQLAlchemy 2, Alembic, psycopg 3, Uvicorn · PostgreSQL · Expo / React Native.
 
-| Route | View Description | Scenario Key |
+## Local development
+
+Needs Node 22+ and Python 3.11+ (pinned versions are tested on 3.14). Commands are PowerShell.
+
+**API**
+
+```powershell
+cd services/api
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt -c constraints.txt
+Copy-Item .env.example .env      # then set DATABASE_URL
+alembic upgrade head
+python -m app.auth.seed          # plants, SKUs and three warehouse accounts
+uvicorn app.main:app --reload --env-file .env
+```
+
+`--env-file` matters: AI, SMTP and seeding settings are read from the process environment, not from `.env` directly. Without PostgreSQL, use `DATABASE_URL=sqlite:///./setuvyuha.db`.
+
+Once warehouse accounts exist, order routes need credentials. The web app asks for the operator key; use the `OPERATOR_ACCESS_KEY` value from your `.env`.
+
+**Web**
+
+```powershell
+cd apps/web
+npm ci --workspaces=false
+npm run dev                      # http://localhost:5173
+```
+
+**Mobile:** copy `apps/mobile/.env.example` to `.env.local`, set `EXPO_PUBLIC_API_BASE_URL`, then `npm install` and `npm start`.
+
+### Checks
+
+| Where | Command |
+| :--- | :--- |
+| `services/api` | `pytest` |
+| `apps/web` | `npm run typecheck`, `npm test`, `npm run build` |
+| `apps/web` | `npm run test:live` (needs an API without an operator key on port 8000, and order id 10 with number `ORD-2026-MNP-6488`) |
+| `apps/mobile` | `npm test` |
+
+## Environment variables
+
+**API** (template: [services/api/.env.example](services/api/.env.example))
+
+| Variable | Production | Purpose |
 | :--- | :--- | :--- |
-| `/customer/request` | Delivery Request Intake | Validates SKU, quantity, arrival date, destination, single load flag |
-| `/customer/orders/ORD-2026-MANIPAL-50` | Signature Split Offer | 40 fans on Friday, 10 fans on Sunday (Udupi count adjusted to 40) |
-| `/customer/orders/ORD-2026-MANIPAL-CLARIFY` | Inline Clarification | Resolves delivery arrival vs dispatch timing without losing entered values |
-| `/customer/orders/ORD-2026-MANIPAL-LATER` | Later Single Delivery | All 50 units consolidated on Tuesday, Dec 01 |
-| `/customer/orders/ORD-2026-MANIPAL-PENDING` | Original Terms Insisted | Emergency inter-hub recovery scan (does not claim stock is found) |
-| `/customer/orders/ORD-2026-MANIPAL-CONFIRMED-SPLIT` | Confirmed Split Schedule | 2 staged shipments with tracking refs |
-| `/customer/orders/ORD-2026-MANIPAL-DELAY` | Unavoidable Delay / Backlog | 40 units dispatched; 10 units delayed with customer-facing reason |
-| `/customer/orders/ORD-2026-MANIPAL-EXPIRED` | Expired Offer | Stale 30-min window closed; one-click stock renewal |
+| `APP_ENV` | `production` | Turns on the startup safety checks and hides API docs |
+| `DATABASE_URL` | Required | `postgres://` and `postgresql://` URLs are accepted as given |
+| `AUTH_SECRET_KEY` | Required, 32+ chars | Signs warehouse login tokens |
+| `OPERATOR_ACCESS_KEY` | Required, 32+ chars | Unlocks live web data and operator APIs |
+| `CORS_ORIGINS` | Required for the web app | Comma-separated exact origins; `*` is rejected |
+| `SETUVYUHA_SEED_WAREHOUSE_PASSWORD` | Required to seed | Initial password for the seeded accounts |
+| `SEED_DEMO_DATA` | Optional | `true` adds sample stock, orders and recovery routes, only to a database with no orders or events |
+| `ENABLE_API_DOCS` | Optional | `true` publishes `/docs` in production |
+| `AUTH_TOKEN_TTL_SECONDS`, `FEED_STALE_THRESHOLD_SECONDS`, `RECOVERY_MARGIN_FLOOR_PCT` | Optional | Default 43200, 60, 10 |
+| `GROQ_API_KEY` + `GROQ_MODEL`, `GEMINI_API_KEY` + `GEMINI_MODEL`, `AI_PRIMARY_PROVIDER` | Optional | AI provider; a key works only with its model |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS` | Optional | Without them supplier emails are recorded as simulated, not sent |
 
----
+**Web:** `VITE_API_BASE_URL`, the API's `https://` URL without `/api`. It is public and fixed at build time.
 
-## Integration Handoff for Teammates
+## Deployment
 
-### Person 2 (Backend / Contracts & Workflow)
-* **Endpoints Consumed**:
-  * `POST /orders`: Creates new delivery request.
-  * `GET /orders/{id}`: Retrieves authoritative order state, version number, active offers, and confirmed shipments.
-  * `POST /offers/{id}/reply`: Accepts `{ offerId, offerVersion, decision: 'accept_split' | 'accept_later' | 'insist_original' | 'decline' }`.
-* **State & Version Checks**:
-  * Frontend includes `offerVersion` in all replies. A version mismatch yields a non-destructive recovery prompt.
-  * Timeout recovery: An ambiguous network timeout invokes `GET /orders/{id}` before prompting retry to avoid duplicate execution.
-* **Customer Payload Boundary**:
-  * Supplier procurement costs, internal warehouse margin metrics, and LLM provider credentials must never appear in customer responses.
+Follow the step-by-step [deployment checklist](docs/DEPLOYMENT_CHECKLIST.md). In short:
 
-### Person 4 (Clarification / Agent)
-* **Endpoint Consumed**:
-  * `POST /clarify`: Accepts `{ orderId, questionId, selectedOptionId }`.
-  * Inline presentation: Renders targeted questions while keeping customer’s pre-filled parameters intact.
+1. **Database:** an external PostgreSQL such as Neon Free. Render's free PostgreSQL is deleted after 30 days, so it is not used.
+2. **API:** Render Blueprint from [render.yaml](render.yaml), on the free plan. Each deploy runs migrations, seeds missing plants, SKUs and accounts, then starts the server.
+3. **Web:** Vercel with Root Directory `apps/web`; [apps/web/vercel.json](apps/web/vercel.json) supplies the rest. The build stops if `VITE_API_BASE_URL` is missing.
+
+## Database
+
+PostgreSQL is the production database and lives outside the web service, so redeploys and restarts do not affect it. Use the direct (non-pooled) connection string, because migrations need one continuous session. Take a `pg_dump` backup before a deploy that adds a migration.
+
+SQLite works for local use and for a single instance with a persistent disk: mount the disk at `/var/data` and set `DATABASE_URL=sqlite:////var/data/setuvyuha.db`. Never keep it on Render's normal filesystem, which is erased on every deploy. There is no automatic SQLite-to-PostgreSQL copy; run `alembic upgrade head` on the new database, then load the data.
+
+## API
+
+Interactive docs are at `/docs` locally.
+
+| Area | Endpoints | Access |
+| :--- | :--- | :--- |
+| Health | `/health`, `/health/live`, `/health/ready` | Public |
+| Login | `POST /auth/login`, `GET /auth/me` | Public / warehouse token |
+| Warehouse network | `/network/*` | Warehouse token |
+| Stock, events, feeds, orders | `/stock`, `/events`, `/feeds/*`, `/orders` | Operator key or warehouse token (own plant) |
+| Offers, plans, production, recovery, replay, stream | `/offers/*`, `/plans/*`, `/production/*`, `/recovery/*`, `/inventory/replay`, `/stream` | Operator key |
+| Cases, clarification | `/cases/*`, `/clarify` | Operator key |
+| Procurement | `/procurement/*` | Operator key, plus `X-Actor-Id` and `X-Actor-Role` |
+
+Send the operator key as `X-Operator-Key`. Errors are JSON with a `detail` field.
+
+## Known limitations
+
+- **The operator key is shared.** Anyone holding it can choose any actor name and role in Procurement, so the audit trail records what they typed, not a verified person. Add per-user sign-in before using it for real purchasing.
+- The customer order portal needs the same key in live mode, so it is not yet suitable for giving to outside customers.
+- One API process only; scaling out needs a shared broker and rate limiter.
+- Without `SEED_DEMO_DATA=true`, production starts with plants, SKUs and accounts but no stock or orders.
+- On Render's free plan the API sleeps after 15 minutes without traffic and takes about a minute to wake. Outbound SMTP ports 25, 465 and 587 are blocked there.
+- Changing `SETUVYUHA_SEED_WAREHOUSE_PASSWORD` later does not change existing accounts, and there is no password-reset screen.
+- Planner live mode shows fixed product names per SKU id, which differ from the names in Procurement. Its recovery options, costs and purchasing figures are illustrative; approving confirms the order but moves no stock.
+- Vite 5's development server has known advisories. They do not affect the deployed site; do not expose `npm run dev` to untrusted networks.

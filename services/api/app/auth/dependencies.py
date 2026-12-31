@@ -4,7 +4,9 @@ from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from app.auth.operator import has_operator_access
 from app.auth.security import TokenError, decode_access_token
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.models import WarehouseUser
 
@@ -62,10 +64,16 @@ def get_current_warehouse_user(
 
 
 def get_scoped_warehouse_user(
+    is_operator: bool = Depends(has_operator_access),
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ) -> WarehouseUser | None:
-    """Enforce warehouse authentication whenever warehouse accounts exist or a token is sent."""
+    """Enforce warehouse authentication whenever warehouse accounts exist or a token is sent.
+
+    Operator-key callers are network-wide, so they are not scoped to one warehouse.
+    """
+    if is_operator:
+        return None
     token = _extract_bearer_token(authorization)
     if token is not None:
         return _resolve_user_from_token(token, db)
@@ -92,3 +100,14 @@ def assert_plant_access(
             detail="Cross-warehouse access denied. Operation is restricted to your assigned warehouse.",
         )
     return user.plant_id
+
+
+def require_api_access(
+    is_operator: bool = Depends(has_operator_access),
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> None:
+    """Require the operator key or a valid warehouse token whenever a key is configured."""
+    if is_operator or not get_settings().operator_access_key.strip():
+        return
+    get_current_warehouse_user(authorization=authorization, db=db)

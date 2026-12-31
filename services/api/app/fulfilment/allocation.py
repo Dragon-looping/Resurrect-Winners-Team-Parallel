@@ -11,6 +11,7 @@ from app.inventory.engine import (
     calculate_stock_snapshot,
     normalize_utc,
     recompute_balance_for_pair,
+    supply_cutoff,
 )
 from app.models import (
     CustomerOrder,
@@ -87,7 +88,7 @@ def allocate_orders(
             order.plant_id,
             order.sku_id,
             events,
-            as_of=normalize_utc(order.agreed_delivery_date),
+            as_of=supply_cutoff(order.agreed_delivery_date, now_utc),
             reference_now=now_utc,
             validate_rules=False,
         )

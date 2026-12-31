@@ -1,14 +1,18 @@
 """Unit tests for the health check and documentation endpoints."""
 
 from fastapi.testclient import TestClient
+import pytest
 
+from app.core.database import create_db_engine
 from app.main import app
 
 client = TestClient(app)
 
 
-def test_health_endpoint_returns_healthy_status() -> None:
+def test_health_endpoint_returns_healthy_status(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify GET /health returns HTTP 200 with expected JSON body."""
+    # Use a private database so the result does not depend on the developer's local .env.
+    monkeypatch.setattr("app.core.database._engine", create_db_engine("sqlite:///:memory:"))
     response = client.get("/health")
 
     assert response.status_code == 200

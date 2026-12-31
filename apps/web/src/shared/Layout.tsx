@@ -1,4 +1,5 @@
 import React from 'react';
+import { OperatorAccessPrompt } from './OperatorAccessPrompt.tsx';
 
 
 interface LayoutProps {
@@ -29,6 +30,7 @@ export const Layout: React.FC<LayoutProps> = ({children, orderRef, statusBadge, 
           onClick={e => {if (onNavigate && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); onNavigate(path); }}}>{name}</a>)}</nav>
       <span className="network-context">{orderRef || 'Regional fulfilment'} {statusBadge}</span>
     </header>
+    <OperatorAccessPrompt />
     <main className="dispatch-main">{children}</main>
     <footer className="dispatch-footer">SETUVYUHA · Regional fulfilment network</footer>
   </div>;

@@ -38,7 +38,7 @@ def create_db_engine(database_url: str, *, echo: bool = False) -> Engine:
         if ":memory:" in database_url:
             engine_kwargs["poolclass"] = StaticPool
     else:
-        engine_kwargs["connect_args"] = {"connect_timeout": 5}
+        engine_kwargs["connect_args"] = {"connect_timeout": 10}
         engine_kwargs["pool_size"] = 5
         engine_kwargs["max_overflow"] = 10
         engine_kwargs["pool_timeout"] = 10

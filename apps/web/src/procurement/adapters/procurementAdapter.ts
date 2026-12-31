@@ -1,4 +1,5 @@
-import {
+import { apiFetch, getDefaultApiBaseUrl } from '../../shared/apiClient.ts';
+import type {
   AuditLogEntry,
   EmailLog,
   EmailPreview,
@@ -11,7 +12,7 @@ import {
   ShortageAlert,
 } from '../types/procurement.ts';
 
-const API_BASE = ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+const API_BASE = getDefaultApiBaseUrl();
 
 export interface ActorCredentials {
   actorId: string;
@@ -23,7 +24,7 @@ async function requestJson<T>(
   actor: ActorCredentials,
   options: RequestInit = {}
 ): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await apiFetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',

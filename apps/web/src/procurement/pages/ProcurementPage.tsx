@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActorCredentials, procurementAdapter } from '../adapters/procurementAdapter.ts';
 import {
   AuditLogEntry,
@@ -77,7 +77,10 @@ export const ProcurementPage: React.FC = () => {
   const [briefingTargetRole, setBriefingTargetRole] = useState<ProcurementRole>('PROCUREMENT_OFFICER');
   const [briefing, setBriefing] = useState<OperationalBriefing | null>(null);
 
-  const actor: ActorCredentials = { actorId: actorId.trim() || 'operator', actorRole };
+  const actor = useMemo<ActorCredentials>(
+    () => ({ actorId: actorId.trim() || 'operator', actorRole }),
+    [actorId, actorRole]
+  );
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -106,7 +109,7 @@ export const ProcurementPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [actorId, actorRole]);
+  }, [actor]);
 
   useEffect(() => {
     loadAll();

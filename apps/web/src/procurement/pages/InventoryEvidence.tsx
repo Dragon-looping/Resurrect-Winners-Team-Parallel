@@ -1,9 +1,10 @@
+import { apiFetch, getDefaultApiBaseUrl } from '../../shared/apiClient.ts';
 import {useEffect, useState} from 'react';
 
 interface CountEvent { quantity: number; occurred_at: string; external_event_id: string }
 interface Evidence { count?: CountEvent; ledger?: number; asOf: string }
 
-const base = ((import.meta as unknown as {env?: Record<string,string>}).env?.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+const base = getDefaultApiBaseUrl();
 
 export function InventoryEvidence({plant, sku, unit}: {plant:number; sku:number; unit:string}) {
   const [evidence,setEvidence] = useState<Evidence | null>(null);
@@ -11,7 +12,7 @@ export function InventoryEvidence({plant, sku, unit}: {plant:number; sku:number;
   useEffect(() => {
     const controller = new AbortController();
     async function get(path:string) {
-      const response = await fetch(base + path,{signal:controller.signal});
+      const response = await apiFetch(base + path,{signal:controller.signal});
       if (!response.ok) throw new Error('Inventory record unavailable');
       return response.json();
     }

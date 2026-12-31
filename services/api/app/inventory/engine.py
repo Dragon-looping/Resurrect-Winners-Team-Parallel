@@ -63,6 +63,15 @@ def _is_confirmed_arrival(event: InventoryEvent, physical_cutoff: datetime) -> b
     return normalize_utc(event.occurred_at) > physical_cutoff
 
 
+def supply_cutoff(target: datetime, now: datetime) -> datetime:
+    """Return when supply is evaluated for a delivery date, never earlier than now.
+
+    An overdue order must see current stock and reservations. Evaluating it at its past
+    deadline ignores later reservations and promises the same units twice.
+    """
+    return max(normalize_utc(target), normalize_utc(now))
+
+
 def calculate_stock_snapshot(
     plant_id: int,
     sku_id: int,

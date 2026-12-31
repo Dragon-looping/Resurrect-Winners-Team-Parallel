@@ -9,6 +9,7 @@
     "build": "npm --prefix apps/web run build",
     "preview": "npm --prefix apps/web run preview",
     "typecheck": "npm --prefix apps/web run typecheck",
-    "test": "npm --prefix apps/web run test"
+    "test": "npm --prefix apps/web run test",
+    "test:live": "npm --prefix apps/web run test:live"
   }
 }

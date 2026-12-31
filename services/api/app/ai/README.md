@@ -23,7 +23,7 @@ When `feat/ai-gateway` was branched from `main` (`9a40f0b`), the repository cont
 
 ## 2. Environment Configuration
 
-Copy `.env.example` to `.env` (never commit `.env`):
+Copy `services/api/.env.example` to `services/api/.env` (never commit `.env`):
 
 ```dotenv
 GROQ_API_KEY=your_groq_api_key
